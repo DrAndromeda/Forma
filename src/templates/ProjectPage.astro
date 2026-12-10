@@ -2,14 +2,19 @@
 import { Image, getImage as astroGetImage } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumbs from '../components/layout/Breadcrumbs.astro';
+import ConceptDiagram from '../components/blocks/ConceptDiagram.astro';
 import ServiceGrid from '../components/blocks/ServiceGrid.astro';
 import CTABanner from '../components/blocks/CTABanner.astro';
+import ContactChannels from '../components/blocks/ContactChannels.astro';
 import { getDictionary } from '../i18n/dictionary';
 import { localizePath, LOCALES, type Locale } from '../lib/i18n';
 import { getProject, hasProjectTranslation } from '../content/projects';
 import { getLocation, locationHrefSmart } from '../content/locations';
 import { services as allServices } from '../content/services';
 import { getImage } from '../lib/images';
+import JsonLd from '../components/seo/JsonLd.astro';
+import { conceptSchema, imageObjectSchema, graph } from '../lib/schema';
+import { SITE_URL } from '../lib/site';
 
 interface Props {
   locale: Locale;
@@ -32,7 +37,7 @@ const availableLocales = LOCALES.filter((l) => hasProjectTranslation(l, slug));
 
   <section class="wrap pb-6 pt-2">
     <p class="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold tracking-wide text-ink-900/60 uppercase inline-block">
-      Concept study — representative of our design approach
+      {t.indexPages.conceptLabel}
     </p>
     <h1 class="mt-4 max-w-3xl">{tr.name}</h1>
     <p class="body-l mt-3 max-w-2xl text-ink-900/70">{tr.summary}</p>
@@ -47,48 +52,58 @@ const availableLocales = LOCALES.filter((l) => hasProjectTranslation(l, slug));
         height={900}
         widths={[640, 960, 1280, 1600]}
         sizes="100vw"
-        format="avif"
+        format="webp"
         loading="eager"
         class="h-full w-full object-cover"
       />
     </div>
+    <p class="mt-2 text-xs text-ink-900/60">{t.projectPage.illustrative}</p>
   </section>
 
   <section class="wrap py-14 sm:py-20">
     <div class="content-grid mb-12">
       <div class="col-span-2 md:col-span-2 lg:col-span-2">
-        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">Location</p>
+        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">{t.projectPage.location}</p>
         <a href={locationHrefSmart(locale, project.locationSlug)} class="mt-1 block font-medium hover:text-olive-700">{location?.translations[locale].name}</a>
       </div>
       <div class="col-span-2 md:col-span-2 lg:col-span-2">
-        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">Type</p>
-        <p class="mt-1 font-medium">{project.tags.join(', ')}</p>
+        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">{t.projectPage.type}</p>
+        <p class="mt-1 font-medium">{project.tags.map((x) => t.indexPages.tags[x]).join(', ')}</p>
       </div>
       <div class="col-span-4 md:col-span-4 lg:col-span-2">
-        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">Status</p>
-        <p class="mt-1 font-medium capitalize">{project.status}</p>
+        <p class="text-xs font-semibold tracking-wide text-ink-900/60 uppercase">{t.projectPage.status}</p>
+        <p class="mt-1 font-medium">{project.status === 'concept' ? t.projectPage.statusConcept : project.status}</p>
       </div>
     </div>
 
     <div class="content-grid gap-y-10">
       <div class="col-span-4 md:col-span-4 lg:col-span-6">
-        <h2 class="text-2xl">The brief</h2>
+        <h2 class="text-2xl">{t.projectPage.brief}</h2>
         <p class="body-m mt-3 text-ink-900/80">{tr.story}</p>
       </div>
       <div class="col-span-4 md:col-span-4 lg:col-span-6">
-        <h2 class="text-2xl">Design approach</h2>
+        <h2 class="text-2xl">{t.projectPage.approach}</h2>
         <p class="body-m mt-3 text-ink-900/80">{tr.design}</p>
       </div>
       <div class="col-span-4 md:col-span-4 lg:col-span-6">
-        <h2 class="text-2xl">Materials</h2>
+        <h2 class="text-2xl">{t.projectPage.materials}</h2>
         <p class="body-m mt-3 text-ink-900/80">{tr.materials}</p>
       </div>
       <div class="col-span-4 md:col-span-4 lg:col-span-6">
-        <h2 class="text-2xl">Outcome</h2>
+        <h2 class="text-2xl">{t.projectPage.intent}</h2>
         <p class="body-m mt-3 text-ink-900/80">{tr.outcome}</p>
       </div>
     </div>
   </section>
+
+  <ConceptDiagram
+    slug={slug}
+    heading={t.projectPage.diagramHeading}
+    caption={t.projectPage.diagramCaption}
+    paletteHeading={t.projectPage.paletteHeading}
+    materialNames={t.projectPage.materialNames}
+    labels={{ north: t.projectPage.north, sun: t.projectPage.sun, wind: t.projectPage.wind }}
+  />
 
   {project.images.length > 1 && (
     <section class="wrap pb-14 sm:pb-20">
@@ -102,7 +117,7 @@ const availableLocales = LOCALES.filter((l) => hasProjectTranslation(l, slug));
               height={720}
               widths={[480, 720, 960]}
               sizes="(min-width: 640px) 50vw, 100vw"
-              format="avif"
+              format="webp"
               loading="lazy"
               class="h-full w-full object-cover"
             />
@@ -114,14 +129,29 @@ const availableLocales = LOCALES.filter((l) => hasProjectTranslation(l, slug));
 
   {relatedServices.length > 0 && (
     <section class="wrap py-14 sm:py-20">
-      <h2 class="mb-8">Services on this project</h2>
+      <h2 class="mb-8">{t.projectPage.services}</h2>
       <ServiceGrid locale={locale} services={relatedServices} />
     </section>
   )}
+
+  <ContactChannels locale={locale} topic={tr.name} path={path} service={project.serviceSlugs[0]} />
 
   <CTABanner
     heading={t.home.finalCtaHeading}
     body={t.home.finalCtaBody}
     cta={{ label: t.cta.startProject, href: localizePath(locale, '/contact/') }}
+  />
+  <JsonLd
+    data={graph([
+      conceptSchema({
+        name: tr.name,
+        description: tr.seo.description,
+        url: new URL(localizePath(locale, path), SITE_URL).toString(),
+        image: optimizedOg.src.startsWith('http') ? optimizedOg.src : new URL(optimizedOg.src, SITE_URL).toString(),
+        locale,
+        keywords: project.tags,
+      }),
+      imageObjectSchema(new URL(optimizedOg.src, SITE_URL).toString(), `${tr.name} (concept)`),
+    ])}
   />
 </BaseLayout>

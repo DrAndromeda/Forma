@@ -3,7 +3,7 @@
 //   1. Mobile menu interaction (open/close, accordion, focus return, Escape key)
 //      at 375/430/768px — the "test on a real device/emulator" item from
 //      docs/tasks/TASK-009-fix-audit-findings.md.
-//   2. Horizontal-scroll check at 375/430/768/1440/1920px.
+//   2. Horizontal-scroll check at 320/360/375/390/412/430/768/1024/1280/1440/1728/1920px.
 //   3. axe-core (WCAG 2.1 A/AA) against representative pages across all 4
 //      locales and several templates.
 //
@@ -23,7 +23,8 @@ const MOBILE_VIEWPORTS = [
   { name: 'mobile-430', width: 430, height: 932 },
   { name: 'tablet-768', width: 768, height: 1024 },
 ];
-const ALL_VIEWPORTS = [...MOBILE_VIEWPORTS, { name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1920', width: 1920, height: 1080 }];
+// The 12 widths required by the TO-DO (320 … 1920).
+const ALL_VIEWPORTS = [320, 360, 375, 390, 412, 430, 768, 1024, 1280, 1440, 1728, 1920].map((width) => ({ name: `w${width}`, width, height: width < 768 ? 800 : 900 }));
 
 const AXE_PAGES = [
   '/',
@@ -40,10 +41,23 @@ const AXE_PAGES = [
   '/he/locations/koh-phangan/',
   '/projects/ridge-house-sri-thanu/',
   '/journal/what-tropical-architecture-actually-means/',
+  '/services/architecture/',
+  '/he/services/architecture/',
+  '/ru/projects/ridge-house-sri-thanu/',
+  '/plan/',
+  '/he/plan/',
+  '/ru/plan/',
+  '/th/plan/',
+  '/checklist/',
   '/about/',
   '/process/',
   '/contact/',
   '/privacy/',
+  '/ru/privacy/',
+  '/th/terms/',
+  '/he/cookies/',
+  '/he/accessibility/',
+  '/ru/editorial-policy/',
 ];
 
 async function testMobileMenu(browser) {
@@ -130,7 +144,7 @@ async function testHorizontalScroll(browser) {
   for (const vp of ALL_VIEWPORTS) {
     const page = await browser.newPage();
     await page.setViewport({ width: vp.width, height: vp.height });
-    for (const url of ['/', '/services/villa-design/']) {
+    for (const url of ['/', '/services/architecture/', '/he/services/architecture/', '/ru/services/architecture/', '/th/services/architecture/', '/he/projects/ridge-house-sri-thanu/', '/plan/', '/he/plan/', '/ru/plan/', '/th/plan/', '/checklist/']) {
       await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
       const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
       if (hasHorizontalScroll) {
@@ -140,6 +154,47 @@ async function testHorizontalScroll(browser) {
     }
     await page.close();
   }
+  return ok;
+}
+
+// Full matrix: 15 page types x 4 locales, at every width for horizontal overflow and at 390 + 1280 px for axe.
+const MATRIX_PAGES = ['', 'services/architecture/', 'services/villa-design/', 'locations/', 'locations/koh-phangan/', 'projects/', 'projects/ridge-house-sri-thanu/', 'journal/', 'journal/what-tropical-architecture-actually-means/', 'about/', 'process/', 'contact/', 'plan/', 'checklist/', 'privacy/'];
+const MATRIX_URLS = ['', 'ru/', 'th/', 'he/'].flatMap((loc) => MATRIX_PAGES.map((p) => `/${loc}${p}`));
+
+async function testMatrix(browser) {
+  let ok = true;
+  let scrollRuns = 0;
+  for (const vp of ALL_VIEWPORTS) {
+    const page = await browser.newPage();
+    await page.setViewport({ width: vp.width, height: vp.height });
+    for (const url of MATRIX_URLS) {
+      await page.goto(`${BASE}${url}`, { waitUntil: 'domcontentloaded' });
+      scrollRuns++;
+      if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) {
+        console.log(`[matrix-scroll] ${vp.name} ${url}: horizontal scroll detected`);
+        ok = false;
+      }
+    }
+    await page.close();
+  }
+  const axeSource = require('axe-core').source;
+  let axeRuns = 0;
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height: 900 });
+    for (const url of MATRIX_URLS) {
+      await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
+      await page.evaluate(axeSource);
+      const result = await page.evaluate(async () => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+      axeRuns++;
+      if (result.violations.length > 0) {
+        ok = false;
+        console.log(`[matrix-axe] ${width}px ${url}: ${result.violations.map((v) => `${v.id} (${v.nodes.length})`).join(', ')}`);
+      }
+    }
+    await page.close();
+  }
+  console.log(`  matrix: ${scrollRuns} overflow checks (${MATRIX_URLS.length} pages x ${ALL_VIEWPORTS.length} widths), ${axeRuns} axe runs (${MATRIX_URLS.length} pages x 2 widths)`);
   return ok;
 }
 
@@ -176,6 +231,9 @@ async function runAxe(browser) {
 
   console.log('=== axe-core (WCAG 2.1 A/AA), all 4 locales + key templates ===');
   allOk = (await runAxe(browser)) && allOk;
+
+  console.log('=== Matrix: 15 page types x 4 locales ===');
+  allOk = (await testMatrix(browser)) && allOk;
 
   await browser.close();
   console.log(allOk ? '\nAll browser QA checks passed.' : '\nSome browser QA checks failed — see above.');

@@ -7,6 +7,7 @@ import Header from '../components/layout/Header.astro';
 import Footer from '../components/layout/Footer.astro';
 import CookieConsent from '../components/layout/CookieConsent.astro';
 import Analytics from '../components/layout/Analytics.astro';
+import Attribution from '../components/layout/Attribution.astro';
 import JsonLd from '../components/seo/JsonLd.astro';
 import { organizationSchema, websiteSchema, webPageSchema, graph } from '../lib/schema';
 import { getDictionary } from '../i18n/dictionary';
@@ -20,9 +21,11 @@ interface Props {
   image?: string;
   noindex?: boolean;
   bodyClass?: string;
+  /** schema.org type for the page node (default WebPage). */
+  pageType?: 'WebPage' | 'ContactPage' | 'AboutPage' | 'CollectionPage';
   /** Locales that actually have this page. Defaults to all locales — pass the real subset for partially translated content. */
   availableLocales?: readonly Locale[];
-  /** URL of the page's single LCP image, to preload — proposal.md "Hero standard": only the LCP image may be critically preloaded. */
+  /** URL of the page's single LCP image, to preload — the original brief "Hero standard": only the LCP image may be critically preloaded. */
   preloadImage?: string;
   /** Matching responsive srcset/sizes so the preload actually resolves to what the <img> requests at each viewport. */
   preloadImageSrcset?: string;
@@ -37,6 +40,7 @@ const {
   image,
   noindex,
   bodyClass = '',
+  pageType = 'WebPage',
   availableLocales = LOCALES,
   preloadImage,
   preloadImageSrcset,
@@ -60,7 +64,7 @@ const url = new URL(path, SITE_URL).toString();
         fetchpriority="high"
       />
     )}
-    <JsonLd data={graph([organizationSchema(), websiteSchema(locale), webPageSchema(url, title, description, locale)])} />
+    <JsonLd data={graph([organizationSchema(), websiteSchema(locale), webPageSchema(url, title, description, locale, pageType)])} />
   </head>
   <body class={`atmosphere min-h-screen ${bodyClass}`}>
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-[100] focus:rounded-full focus:bg-ink-900 focus:px-4 focus:py-2 focus:text-stone-50">
@@ -73,5 +77,6 @@ const url = new URL(path, SITE_URL).toString();
     <Footer locale={locale} />
     <CookieConsent locale={locale} />
     <Analytics />
+    <Attribution />
   </body>
 </html>

@@ -4,7 +4,7 @@ Premium architecture and design-build studio website for Koh Phangan, Thailand �
 Astro site covering 13 services, 11 locations, a project portfolio, journal, and a
 multilingual (EN/RU/TH/HE) shell, plus standalone Telegram/WhatsApp project-intake bots.
 
-Built from the brief in `proposal.md`. See [`PROGRESS.md`](./PROGRESS.md) for a current
+Built from the brief in the original brief. See [`TO-DO_2026-11-03.md`](./TO-DO_2026-11-03.md) for a current
 status snapshot and open questions, and `NOTES.md` for full decision/verification detail.
 
 ## Stack
@@ -35,6 +35,22 @@ npm run dev        # http://localhost:4321
 npm run build       # production build to ./dist
 npm run preview     # serve the production build locally
 npm run check       # astro check — type errors across .astro files
+npm run qa:static   # after build: broken links, meta, JSON-LD validity
+npm run seo:audit   # after build: SEO/content audit → reports/seo-audit.{md,json} (see NOTES.md)
+npm run nav:check     # after build: header/mobile/footer navigation rules (D1/D2) in 4 locales
+npm run i18n:check    # translation structure vs English (RU/TH/HE)
+npm run contact:check # contact form logic with mocked delivery (nothing is sent)
+npm run plan:check    # estimator / service finder / timeline / price details (pure logic + built pages)
+npm run typecheck:functions # Cloudflare Function types (kept out of `npm run check`)
+npm run qa:plan       # browser check of /plan/ tools and hand-off to the form (stubbed; needs preview on :4321)
+npm run qa:consent    # cookie consent with FAKE analytics ids (own build into dist-consent/, nothing leaves the machine)
+npm run seo:matrix    # final audit matrix -> reports/final-matrix.md
+npm run qa:form       # browser journey of the contact form with a stubbed endpoint (needs preview on :4321)
+npm run pricing:check  # after build: prices single-sourced, identical in 4 locales, no Offer schema
+npm run pricing:master # regenerate PRICING_MASTER.md from src/content/pricing.ts
+npm run seo:keywords  # regenerate reports/FORMA_KEYWORD_MAP.md + reports/URL_INTENT_MAP.md from src/content/keywords.json
+npm run seo:links     # after build: reports/INTERNAL_LINKING_MAP.md
+npm run qa:audit    # after build: per-page matrix → reports/audit-matrix.md
 ```
 
 Requires Node ≥ 22.12 (see `engines` in `package.json`).
@@ -104,7 +120,7 @@ same way but as files: add `src/content/journal/ru/<same-slug>.md`.
   process overview) — see `src/i18n/dictionary.ts` and `src/content/home/*.ts`.
 - **English only**: all 13 service pages, all 11 location pages, the 6 project pages, the
   6 journal articles, About, Process, and all legal pages. See `NOTES.md` for the translation
-  backlog and recommended approach (professional human translation per proposal.md §13 —
+  backlog and recommended approach (professional human translation per the original brief §13 —
   "Do not machine-translate blindly").
 
 ## Deployment
@@ -118,6 +134,21 @@ alongside a 100% static Astro build with zero extra infrastructure:
 2. Set the environment variables in `.env.example` in the Pages project settings.
 3. Deploy the `bots/` project separately (see `bots/README.md`) — it is not part of this
    build and runs as its own always-on process.
+
+### GitHub Pages (`.github/workflows/deploy.yml`)
+
+Every push to `main` builds and publishes to the `gh-pages` branch. The workflow sets
+`ASTRO_SITE_URL=https://<owner>.github.io` and `ASTRO_BASE_PATH=/<repo-name>/`, so every
+link, asset, canonical and sitemap URL gets the subpath. Nothing is rewritten after the
+build. GitHub Pages has no serverless functions, and it ignores `public/_redirects`:
+
+- **Contact form:** run `functions/api/lead.ts` somewhere that has functions (e.g. a
+  Cloudflare Pages project) with `LEAD_ALLOWED_ORIGINS=https://<owner>.github.io`, then set
+  the repo **variable** `PUBLIC_LEAD_ENDPOINT` to its URL (e.g.
+  `https://forma.pages.dev/api/lead`). Without it, the form shows its error state.
+- **Never** put a Telegram bot token in `src/`. Everything there ships to the browser.
+
+Every env var, config file and CI secret is listed in [`INDEX.md`](INDEX.md).
 
 ## Team workflow
 
@@ -137,9 +168,10 @@ step by step.
 
 ## Documentation
 
+- **[`INDEX.md`](INDEX.md)** — start here: every doc, config/devops file and env var.
 - `docs/Index.md` — navigation hub for everything below, plus this README and `NOTES.md`.
 - `docs/WORKFLOW.md` / `docs/HowTo.md` — the team workflow (Issues + Projects board).
 - `NOTES.md` — assumptions made, every `[[VERIFY]]` item, content inventory, and the
   pre-launch QA checklist.
-- `proposal.md` — the original brief this site was built from.
+- the original brief — the original brief this site was built from.
 - `bots/README.md` — Telegram/WhatsApp bot setup.
